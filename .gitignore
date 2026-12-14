@@ -1,0 +1,12 @@
+# Build & Lingua Franca generated outputs
+build/
+src-gen/
+bin/
+include/
+target/
+
+# Local tooling / review metadata
+.crit/
+.DS_Store
+__pycache__/
+*.pyc
