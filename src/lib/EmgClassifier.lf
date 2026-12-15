@@ -1,0 +1,243 @@
+target C {
+  platform: {
+    name: "rp2040",
+    board: "pololu_3pi_2040_robot"
+  },
+  single-threaded: true,
+  files: ["../hal/"],
+  cmake-include: ["../hal/tflm.cmake"]
+}
+
+preamble {=
+  #include <math.h>
+  #include <stdio.h>
+  #include "emg_dsp.h"
+  #include "model_xs_5c_w32.h"
+  #include "tflm_runner.h"
+
+  #define CLF_OLED_CAP   17u
+  #define CLF_MAV_FLOOR  1.4f
+  #define CLF_CAL_ONSET  3.0f
+
+  static uint8_t   g_tflm_arena[8 * 1024] __attribute__((aligned(16)));  // bss off 4kb stack
+  static emg_lda_t g_lda;
+=}
+
+reactor EmgClassifier {
+  input trigger: bool
+  input emg_ok: bool
+  input emg_win: {= const int8_t* =}
+  input arm_horiz: bool
+  input start_calib: bool
+
+  output gesture: uint8_t     // 0 stop 1 fwd 2 rev 3 turbo 4 uturn
+  output mav: float
+  output model_ready: bool
+  output calib_done: bool
+  output status_line: string
+
+  state tflm_ok: bool = false
+  state cal_req: bool = false
+  state cal_step: int = 0
+  state cal_sub: int = 0      // 0 rest 1 onset 2 settle 3 rec
+  state cal_ticks: int = 0
+  state mav_ema: float = 2.0
+  state mav_rest: float = 2.0
+  state mav_acc: float = 0.0
+  state cur: uint8_t = 0
+  state cand: uint8_t = 0
+  state cand_cnt: int = 0
+  state fwd_rev_lock: int = 0
+  state msg: char[17] = "INIT TFLM..."
+
+  method begin_calib(): void {=
+    self->cal_req = false;
+    self->cal_step = 0;
+    self->cal_sub = 0;
+    self->cal_ticks = 0;
+    self->mav_acc = 0.0f;
+    self->cur = 0u;
+    self->cand = 0u;
+    self->cand_cnt = 0;
+    self->fwd_rev_lock = 0;
+    emg_dsp_lda_reset_all(&g_lda);
+  =}
+
+  method run_backbone(emg_ready: bool, win: {= const int8_t* =}, out_mav: {= float* =}): {= const int8_t* =} {=
+    *out_mav = 0.0f;
+    if (!emg_ready || !win || !self->tflm_ok) return NULL;
+    int8_t* t_in = tflm_input_int8();
+    const int8_t* t_out = tflm_output_int8();
+    if (!t_in || !t_out) return NULL;
+    float m = emg_dsp_build_fe(win, t_in);
+    (void)tflm_invoke();
+    self->mav_ema = 0.85f * self->mav_ema + 0.15f * m;
+    *out_mav = m;
+    return t_out;
+  =}
+
+  reaction(startup) -> model_ready, status_line {=
+    self->tflm_ok = tflm_init(kModelXs5cW32, g_tflm_arena, sizeof(g_tflm_arena));
+    snprintf(self->msg, CLF_OLED_CAP, self->tflm_ok ? "A:CALIB 5 POSES" : "TFLM ALLOC FAIL");
+    lf_set(model_ready, false);
+    lf_set(status_line, self->msg);
+  =}
+
+  initial mode IDLE {
+    reaction(trigger, emg_ok, emg_win) -> reset(CALIBRATING), gesture, mav, model_ready {=
+      float cur_mav = 0.0f;
+      const int8_t* win = emg_win->is_present ? emg_win->value : NULL;
+      (void)run_backbone(emg_ok->is_present && emg_ok->value, win, &cur_mav);
+      lf_set(gesture, 0u);
+      lf_set(mav, cur_mav);
+      lf_set(model_ready, false);
+      if (self->cal_req && self->tflm_ok) {
+        begin_calib();
+        lf_set_mode(CALIBRATING);
+      }
+    =}
+  }
+
+  mode CALIBRATING {
+    reaction(trigger, emg_ok, emg_win, arm_horiz) -> reset(INFER), gesture, mav, model_ready, calib_done, status_line {=
+      static const char* kPrompts[EMG_DSP_K] = {"REST", "FIST", "OPEN", "TURB", "UTRN"};
+      if (self->cal_req) begin_calib();
+
+      float cur_mav = 0.0f;
+      const int8_t* win = emg_win->is_present ? emg_win->value : NULL;
+      const int8_t* emb = run_backbone(emg_ok->is_present && emg_ok->value, win, &cur_mav);
+      lf_set(mav, cur_mav);
+      lf_set(gesture, 0u);
+      if (!emb) {
+        lf_set(model_ready, false);
+        return;
+      }
+
+      bool arm_up = arm_horiz->is_present && arm_horiz->value;
+      if (self->cal_step == 0) {
+        if (self->cal_sub == 0) {
+          if (arm_up && fabsf(cur_mav - self->mav_ema) < 0.65f) {
+            if (++self->cal_ticks >= 25) {
+              self->cal_sub = 3;
+              self->cal_ticks = 0;
+              self->mav_acc = 0.0f;
+              emg_dsp_lda_reset_class(&g_lda, 0);
+            }
+          } else {
+            self->cal_ticks = 0;
+          }
+          snprintf(self->msg, CLF_OLED_CAP, arm_up ? "1/5 RELAX STILL" : "1/5 RAISE ARM");
+        } else if (!arm_up) {
+          self->cal_sub = 0;
+          self->cal_ticks = 0;
+          self->mav_acc = 0.0f;
+          emg_dsp_lda_reset_class(&g_lda, 0);
+          snprintf(self->msg, CLF_OLED_CAP, "1/5 RAISE ARM");
+        } else {
+          emg_dsp_lda_accum(&g_lda, 0, emb);
+          self->mav_acc += cur_mav;
+          snprintf(self->msg, CLF_OLED_CAP, "1/5 REST %3d%%", ++self->cal_ticks);
+          if (self->cal_ticks >= 100) {
+            self->mav_rest = self->mav_acc / 100.0f;
+            self->cal_step = 1;
+            self->cal_sub = 0;
+            self->cal_ticks = 0;
+          }
+        }
+      } else {
+        if (self->cal_sub == 0) {
+          if (cur_mav < self->mav_rest + 2.5f) {
+            if (++self->cal_ticks >= 10) { self->cal_sub = 1; self->cal_ticks = 0; }
+          } else {
+            self->cal_ticks = 0;
+          }
+          snprintf(self->msg, CLF_OLED_CAP, "%d/5 RELAX FIRST", self->cal_step + 1);
+        } else if (self->cal_sub == 1) {
+          if (cur_mav >= self->mav_rest + CLF_CAL_ONSET) {
+            if (++self->cal_ticks >= 3) { self->cal_sub = 2; self->cal_ticks = 0; }
+          } else {
+            self->cal_ticks = 0;
+          }
+          snprintf(self->msg, CLF_OLED_CAP, "%d/5 DO %s", self->cal_step + 1, kPrompts[self->cal_step]);
+        } else if (self->cal_sub == 2) {
+          snprintf(self->msg, CLF_OLED_CAP, "%d/5 HOLD %s", self->cal_step + 1, kPrompts[self->cal_step]);
+          if (++self->cal_ticks >= 20) { self->cal_sub = 3; self->cal_ticks = 0; }
+        } else {
+          emg_dsp_lda_accum(&g_lda, self->cal_step, emb);
+          snprintf(self->msg, CLF_OLED_CAP, "%d/5 %s %3d%%",
+                   self->cal_step + 1, kPrompts[self->cal_step], ++self->cal_ticks);
+          if (self->cal_ticks >= 100) {
+            if (++self->cal_step >= EMG_DSP_K) {
+              emg_dsp_lda_fit(&g_lda);
+              snprintf(self->msg, CLF_OLED_CAP, "CAL OK! B:ARM");
+              lf_set(calib_done, true);
+              lf_set(status_line, self->msg);
+              lf_set(model_ready, true);
+              lf_set_mode(INFER);
+              return;
+            }
+            self->cal_sub = 0;
+            self->cal_ticks = 0;
+          }
+        }
+      }
+      lf_set(status_line, self->msg);
+      lf_set(model_ready, false);
+    =}
+  }
+
+  mode INFER {
+    reaction(trigger, emg_ok, emg_win, arm_horiz) -> reset(CALIBRATING), gesture, mav, model_ready {=
+      if (self->cal_req) {
+        begin_calib();
+        lf_set(gesture, 0u);
+        lf_set(mav, 0.0f);
+        lf_set(model_ready, false);
+        lf_set_mode(CALIBRATING);
+        return;
+      }
+
+      float cur_mav = 0.0f;
+      const int8_t* win = emg_win->is_present ? emg_win->value : NULL;
+      const int8_t* emb = run_backbone(emg_ok->is_present && emg_ok->value, win, &cur_mav);
+      lf_set(mav, cur_mav);
+      bool arm_up = arm_horiz->is_present && arm_horiz->value;
+      if (!emb || !arm_up) {
+        self->cur = 0u;
+        self->cand = 0u;
+        self->cand_cnt = 0;
+        lf_set(gesture, 0u);
+        lf_set(model_ready, true);
+        return;
+      }
+
+      if (self->fwd_rev_lock > 0) --self->fwd_rev_lock;
+      if (self->cur == 1u || self->cur == 3u) self->fwd_rev_lock = 12;  // 240ms post fwd recoil guard
+
+      uint8_t p = (cur_mav < self->mav_rest + CLF_MAV_FLOOR)
+                      ? 0u
+                      : emg_dsp_lda_score(&g_lda, emb, self->cur);
+      if (p == 2u && self->fwd_rev_lock > 0) p = 0u;  // drop via stop to avoid deadlock
+
+      if (p == self->cur) {
+        self->cand = self->cur;
+        self->cand_cnt = 0;
+      } else {
+        if (p == self->cand) ++self->cand_cnt; else { self->cand = p; self->cand_cnt = 1; }
+        int need = (p == 4u) ? 8 : 2;  // 160ms uturn 40ms others
+        if (self->cand_cnt >= need) {
+          self->cur = p;
+          self->cand_cnt = 0;
+        }
+      }
+
+      lf_set(gesture, self->cur);
+      lf_set(model_ready, true);
+    =}
+  }
+
+  // after modes for acyclic feedback
+  reaction(start_calib) {=
+    if (start_calib->value) self->cal_req = true;
+  =}
+}
