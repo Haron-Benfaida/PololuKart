@@ -1,0 +1,162 @@
+target C {
+  platform: {
+    name: "rp2040",
+    board: "pololu_3pi_2040_robot"
+  },
+  single-threaded: true,
+  cmake-include: ["../hal/hal.cmake"]
+}
+
+reactor MyoReceiver(
+    window_len: uint32_t = 32,
+    emg_stale_us: uint32_t = 150000,
+    imu_stale_us: uint32_t = 250000) {
+  preamble {=
+    #include <stdatomic.h>
+    #include <stdio.h>
+    #include <string.h>
+
+    #include "hardware/gpio.h"
+    #include "hardware/irq.h"
+    #include "hardware/timer.h"
+    #include "hardware/uart.h"
+
+    #define MYO_TX_PIN     28u
+    #define MYO_RX_PIN     29u
+    #define MYO_BAUD       230400u
+    #define MYO_RX_RING_SZ 2048u
+    #define MYO_EMG_CAP    64u  // pow2 320ms at 200hz
+
+    static uint8_t g_rx_buf[MYO_RX_RING_SZ];
+    static atomic_uint_fast32_t g_rx_head = 0;
+    static atomic_uint_fast32_t g_rx_tail = 0;
+    static atomic_uint_fast32_t g_last_rx_us = 0;
+
+    static int8_t g_emg_ring[MYO_EMG_CAP][8];
+    static int8_t g_emg_out[MYO_EMG_CAP * 8];
+    static uint32_t g_emg_count = 0;
+    static uint32_t g_last_emg_us = 0;
+    static uint32_t g_last_imu_us = 0;
+    static uint32_t g_last_quat_us = 0;
+    static int16_t g_qw = 16384, g_qx = 0, g_qy = 0, g_qz = 0;
+    static char g_line[96];
+    static size_t g_line_len = 0;
+
+    static void myo_uart_rx_isr(void) {
+      uint32_t now = time_us_32();
+      while (uart_is_readable(uart0)) {
+        uint32_t raw = uart_get_hw(uart0)->dr;
+        if (raw & 0xF00u) continue;  // uartdr err bits 11 to 8
+        uint32_t h = atomic_load_explicit(&g_rx_head, memory_order_relaxed);
+        uint32_t next = (h + 1u) & (MYO_RX_RING_SZ - 1u);
+        if (next != atomic_load_explicit(&g_rx_tail, memory_order_acquire)) {
+          g_rx_buf[h] = (uint8_t)(raw & 0xFFu);
+          atomic_store_explicit(&g_rx_head, next, memory_order_release);
+          atomic_store_explicit(&g_last_rx_us, now, memory_order_relaxed);
+        }
+      }
+    }
+
+    static void myo_parse_line(const char* line, uint32_t rx_ts) {
+      int seq, a, b, c, d, e[8];
+      if (line[0] == 'A' && line[1] == ',') {
+        if (sscanf(line + 2, "%d,%d,%d,%d", &seq, &a, &b, &c) == 4) {
+          g_last_imu_us = rx_ts;
+        }
+        return;
+      }
+      if (line[0] == 'Q' && line[1] == ',') {
+        if (sscanf(line + 2, "%d,%d,%d,%d,%d", &seq, &a, &b, &c, &d) == 5) {
+          g_qw = (int16_t)a; g_qx = (int16_t)b;
+          g_qy = (int16_t)c; g_qz = (int16_t)d;
+          g_last_quat_us = rx_ts;
+        }
+        return;
+      }
+      int n = sscanf(line, "%d,%d,%d,%d,%d,%d,%d,%d,%d",
+                     &seq, &e[0], &e[1], &e[2], &e[3], &e[4], &e[5], &e[6], &e[7]);
+      if (n == 9) {
+        uint32_t idx = g_emg_count & (MYO_EMG_CAP - 1u);
+        for (int i = 0; i < 8; ++i) g_emg_ring[idx][i] = (int8_t)e[i];
+        g_emg_count++;
+        g_last_emg_us = rx_ts;
+      }
+    }
+
+    static void myo_drain_rx(void) {
+      uint32_t rx_ts = atomic_load_explicit(&g_last_rx_us, memory_order_relaxed);
+      while (true) {
+        uint32_t t = atomic_load_explicit(&g_rx_tail, memory_order_relaxed);
+        if (t == atomic_load_explicit(&g_rx_head, memory_order_acquire)) break;
+        uint8_t ch = g_rx_buf[t];
+        atomic_store_explicit(&g_rx_tail, (t + 1u) & (MYO_RX_RING_SZ - 1u), memory_order_release);
+
+        if (ch == '\n' || ch == '\r') {
+          if (g_line_len > 0u) {
+            g_line[g_line_len] = '\0';
+            myo_parse_line(g_line, rx_ts);
+            g_line_len = 0u;
+          }
+        } else if (g_line_len + 1u < sizeof(g_line)) {
+          g_line[g_line_len++] = (char)ch;
+        } else {
+          g_line_len = 0u;
+        }
+      }
+    }
+  =}
+
+  input trigger: bool
+
+  output emg_ok: bool
+  output emg_win: {= const int8_t* =}
+  output arm_horiz: bool
+  output quat_ok: bool
+  output qw: int16_t
+  output qx: int16_t
+  output qy: int16_t
+  output qz: int16_t
+
+  reaction(startup) {=
+    gpio_set_function(MYO_TX_PIN, GPIO_FUNC_UART);
+    gpio_set_function(MYO_RX_PIN, GPIO_FUNC_UART);
+    gpio_pull_up(MYO_RX_PIN);
+
+    uart_init(uart0, MYO_BAUD);
+    uart_set_format(uart0, 8, 1, UART_PARITY_NONE);
+    uart_set_hw_flow(uart0, false, false);
+    uart_set_fifo_enabled(uart0, true);
+
+    irq_set_exclusive_handler(UART0_IRQ, myo_uart_rx_isr);
+    irq_set_enabled(UART0_IRQ, true);
+    uart_set_irq_enables(uart0, true, false);
+  =}
+
+  reaction(trigger) -> emg_ok, emg_win, arm_horiz, quat_ok, qw, qx, qy, qz {=
+    myo_drain_rx();
+    uint32_t now = time_us_32();
+
+    uint32_t w = (self->window_len > MYO_EMG_CAP) ? MYO_EMG_CAP : self->window_len;
+    bool e_ok = (g_last_emg_us != 0u) &&
+                ((now - g_last_emg_us) < self->emg_stale_us) &&
+                (g_emg_count >= w);
+    bool imu_ok = (g_last_imu_us != 0u) && ((now - g_last_imu_us) < self->imu_stale_us);
+    bool q_ok = (g_last_quat_us != 0u) && ((now - g_last_quat_us) < self->imu_stale_us);
+
+    if (e_ok) {
+      uint32_t base = g_emg_count - w;
+      for (uint32_t t = 0; t < w; ++t) {
+        memcpy(g_emg_out + t * 8u, g_emg_ring[(base + t) & (MYO_EMG_CAP - 1u)], 8u);
+      }
+      lf_set(emg_win, (const int8_t*)g_emg_out);
+    }
+
+    lf_set(emg_ok, e_ok);
+    lf_set(arm_horiz, imu_ok);
+    lf_set(quat_ok, q_ok);
+    lf_set(qw, g_qw);
+    lf_set(qx, g_qx);
+    lf_set(qy, g_qy);
+    lf_set(qz, g_qz);
+  =}
+}

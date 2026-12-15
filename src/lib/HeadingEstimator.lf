@@ -1,0 +1,60 @@
+target C {
+  platform: {
+    name: "rp2040",
+    board: "pololu_3pi_2040_robot"
+  },
+  single-threaded: true
+}
+
+import Gyro from <pololu-3pi-c>
+
+preamble {=
+  #include <math.h>
+  #define HE_DEG2RAD 0.01745329251994329577f
+=}
+
+reactor HeadingEstimator(dt_s: float = 0.02) {
+  input trigger: bool
+  input stationary: bool
+
+  output theta_rad: float
+  output gz_rad_s: float
+
+  g = new Gyro()
+  trigger -> g.trigger
+
+  state theta: float = 0.0
+  state bias_dps: float = 0.0
+  state prev_gz_dps: float = 0.0
+  state bias_n: int = 0
+  state rest_n: int = 0
+  state is_stationary: bool = true
+
+  reaction(g.z) -> theta_rad, gz_rad_s {=
+    float raw_dps = g.z->value;
+    bool still = self->is_stationary &&
+                 fabsf(raw_dps) < 3.0f &&
+                 fabsf(raw_dps - self->prev_gz_dps) < 0.45f;
+    self->prev_gz_dps = raw_dps;
+
+    if (still) {
+      if (++self->rest_n >= 15) {
+        float alpha = (++self->bias_n <= 25) ? (1.0f / (float)self->bias_n) : 0.04f;
+        self->bias_dps += alpha * (raw_dps - self->bias_dps);
+      }
+    } else {
+      self->rest_n = 0;
+    }
+
+    float gz = (raw_dps - self->bias_dps) * HE_DEG2RAD;
+    self->theta += gz * self->dt_s;
+
+    lf_set(theta_rad, self->theta);
+    lf_set(gz_rad_s, gz);
+  =}
+
+  // after gz for acyclic feedback
+  reaction(stationary) {=
+    self->is_stationary = stationary->value;
+  =}
+}

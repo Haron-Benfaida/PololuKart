@@ -1,0 +1,49 @@
+target C {
+  platform: {
+    name: "rp2040",
+    board: "pololu_3pi_2040_robot"
+  },
+  single-threaded: true
+}
+
+import Motors from <pololu-3pi-c>
+
+reactor SafeMotors(duty_cap: float = 0.62) {
+  preamble {=
+    #include <math.h>
+  =}
+
+  input left_cmd: float
+  input right_cmd: float
+  input armed: bool
+
+  m = new Motors()
+  state is_armed: bool = false
+
+  method clamp_duty(d: float): float {=
+    if (!isfinite(d)) return 0.0f;
+    if (d > self->duty_cap) return self->duty_cap;
+    if (d < -self->duty_cap) return -self->duty_cap;
+    return d;
+  =}
+
+  reaction(startup) -> m.left_power, m.right_power {=
+    lf_set(m.left_power, 0.0f);
+    lf_set(m.right_power, 0.0f);
+  =}
+
+  reaction(armed) -> m.left_power, m.right_power {=
+    self->is_armed = armed->value;
+    if (!self->is_armed) {
+      lf_set(m.left_power, 0.0f);
+      lf_set(m.right_power, 0.0f);
+    }
+  =}
+
+  reaction(left_cmd, right_cmd) -> m.left_power, m.right_power {=
+    float dl = (self->is_armed && left_cmd->is_present) ? clamp_duty(left_cmd->value) : 0.0f;
+    float dr = (self->is_armed && right_cmd->is_present) ? clamp_duty(right_cmd->value) : 0.0f;
+    lf_set(m.left_power, dl);
+    lf_set(m.right_power, dr);
+  =}
+}

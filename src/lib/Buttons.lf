@@ -1,0 +1,66 @@
+target C {
+  platform: {
+    name: "rp2040",
+    board: "pololu_3pi_2040_robot"
+  },
+  single-threaded: true,
+  cmake-include: ["../hal/hal.cmake"]
+}
+
+reactor Buttons {
+  preamble {=
+    #include "hardware/gpio.h"
+    #include "hardware/structs/ioqspi.h"
+    #include "hardware/structs/sio.h"
+    #include "hardware/sync.h"
+    #include "pico/stdlib.h"
+
+    #define BTN_PIN_A  25u
+
+    // run from sram with irqs masked
+    static bool __no_inline_not_in_flash_func(read_btn_b)(void) {
+      const uint32_t cs_bit = 1u;
+      uint32_t irq_flags = save_and_disable_interrupts();
+      hw_write_masked(&ioqspi_hw->io[cs_bit].ctrl,
+                      GPIO_OVERRIDE_LOW << IO_QSPI_GPIO_QSPI_SS_CTRL_OEOVER_LSB,
+                      IO_QSPI_GPIO_QSPI_SS_CTRL_OEOVER_BITS);
+      for (volatile int i = 0; i < 600; ++i) {}  // delay without flash
+      bool pressed = !(sio_hw->gpio_hi_in & (1u << cs_bit));
+      hw_write_masked(&ioqspi_hw->io[cs_bit].ctrl,
+                      GPIO_OVERRIDE_NORMAL << IO_QSPI_GPIO_QSPI_SS_CTRL_OEOVER_LSB,
+                      IO_QSPI_GPIO_QSPI_SS_CTRL_OEOVER_BITS);
+      restore_interrupts(irq_flags);
+      return pressed;
+    }
+  =}
+
+  input trigger: bool
+
+  output btn_a: bool
+  output btn_b: bool
+
+  state prev_a: bool = false
+  state prev_b: bool = false
+  state b_div: uint8_t = 0
+
+  reaction(startup) {=
+    gpio_init(BTN_PIN_A);
+    gpio_set_dir(BTN_PIN_A, GPIO_IN);
+    gpio_pull_up(BTN_PIN_A);
+  =}
+
+  reaction(trigger) -> btn_a, btn_b {=
+    bool a = !gpio_get(BTN_PIN_A);
+    bool b = self->prev_b;
+    if (++self->b_div >= 5u) {  // 10hz to limit xip pauses
+      self->b_div = 0u;
+      b = read_btn_b();
+    }
+
+    if (a && !self->prev_a) lf_set(btn_a, true);
+    if (b && !self->prev_b) lf_set(btn_b, true);
+
+    self->prev_a = a;
+    self->prev_b = b;
+  =}
+}
