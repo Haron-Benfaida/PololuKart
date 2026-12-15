@@ -1,0 +1,298 @@
+target C {
+  platform: {
+    name: "rp2040",
+    board: "pololu_3pi_2040_robot"
+  },
+  single-threaded: true
+}
+
+preamble {=
+  #include <math.h>
+  #include <stdbool.h>
+  #include <stdint.h>
+
+  #define DC_PI           3.14159265358979323846f
+  #define DC_TWO_PI       6.28318530717958647692f
+  #define DC_DEG2RAD      0.01745329251994329577f
+  #define DC_ARM_DEAD_RAD (3.0f * DC_DEG2RAD)
+  #define DC_ARM_SPAN_RAD (19.5f * DC_DEG2RAD)  // 3 to 22 deg maps to 0 to 180 deg
+
+  static inline float dc_clamp(float x, float lo, float hi) {
+    return x < lo ? lo : (x > hi ? hi : x);
+  }
+
+  static inline float dc_wrap_pi(float a) {
+    while (a > DC_PI) a -= DC_TWO_PI;
+    while (a < -DC_PI) a += DC_TWO_PI;
+    return a;
+  }
+
+  static bool dc_quat_to_yaw(int16_t qw, int16_t qx, int16_t qy, int16_t qz, float* out_yaw) {
+    float wf = (float)qw, xf = (float)qx, yf = (float)qy, zf = (float)qz;
+    float n2 = wf * wf + xf * xf + yf * yf + zf * zf;
+    if (n2 < 1e4f) return false;
+    float inv = 1.0f / sqrtf(n2);
+    wf *= inv; xf *= inv; yf *= inv; zf *= inv;
+    *out_yaw = atan2f(2.0f * (wf * zf + xf * yf), 1.0f - 2.0f * (yf * yf + zf * zf));
+    return true;
+  }
+
+  static float dc_map_arm_yaw(float raw_rad) {
+    float a = fabsf(raw_rad);
+    if (a <= DC_ARM_DEAD_RAD) return 0.0f;
+    float u = (a - DC_ARM_DEAD_RAD) / DC_ARM_SPAN_RAD;
+    float m = (u <= 1.0f) ? (DC_PI * (0.35f * u + 0.65f * u * u))
+                          : (DC_PI + (u - 1.0f) * DC_PI * 1.65f);
+    return (raw_rad >= 0.0f) ? m : -m;
+  }
+=}
+
+reactor DriveControl(
+    dt_s: float = 0.02,
+    max_fwd_mps: float = 0.56,
+    turbo_mps: float = 0.96,
+    max_rev_mps: float = 0.28,
+    stiction_duty: float = 0.063,
+    nom_max_mps: float = 1.55,
+    right_trim: float = 1.038,
+    duty_cap: float = 0.62,
+    wheel_slew: float = 0.08) {
+  input active: bool
+  input gesture: uint8_t     // 0 stop 1 fwd 2 rev 3 turbo 4 uturn
+  input mav: float
+  input qw: int16_t
+  input qx: int16_t
+  input qy: int16_t
+  input qz: int16_t
+  input quat_ok: bool
+  input theta_rad: float
+  input gz_rad_s: float
+
+  output left_cmd: float
+  output right_cmd: float
+  output stationary: bool
+
+  state psi_init: bool = false
+  state psi_prev: float = 0.0
+  state arm_yaw: float = 0.0
+  state arm_yaw_f: float = 0.0
+  state arm_yaw_0: float = 0.0
+  state rob_th_0: float = 0.0
+  state th_int: float = 0.0
+  state v_ramp: float = 0.0
+  state dl_prev: float = 0.0
+  state dr_prev: float = 0.0
+  state prev_g: uint8_t = 0
+  state stop_ticks: int = 0
+  state uturn_latch: bool = false
+  state uturn_lockout: int = 0
+  state uturn_ticks: int = 0
+  state uturn_settle: int = 0
+  state uturn_target: float = 0.0
+
+  method v_to_duty(v: float): float {=
+    float a = fabsf(v);
+    if (a < 1e-4f) return 0.0f;
+    float ramp = (a < 0.06f) ? (a / 0.06f) : 1.0f;
+    float d = self->stiction_duty * ramp + (a / self->nom_max_mps) * (1.0f - self->stiction_duty);
+    return (v >= 0.0f) ? fminf(d, self->duty_cap) : -fminf(d, self->duty_cap);
+  =}
+
+  method slew(cur: float, tgt: float, max_step: float): float {=
+    return cur + dc_clamp(tgt - cur, -max_step, max_step);
+  =}
+
+  method reset_drive_state(): void {=
+    self->v_ramp = 0.0f;
+    self->dl_prev = 0.0f;
+    self->dr_prev = 0.0f;
+    self->th_int = 0.0f;
+    self->prev_g = 0u;
+    self->stop_ticks = 0;
+    self->uturn_latch = false;
+  =}
+
+  reaction(qw, qx, qy, qz, quat_ok) {=
+    if (!(quat_ok->is_present && quat_ok->value &&
+          qw->is_present && qx->is_present && qy->is_present && qz->is_present)) return;
+    float psi = 0.0f;
+    if (!dc_quat_to_yaw(qw->value, qx->value, qy->value, qz->value, &psi)) return;
+    if (!self->psi_init) {
+      self->psi_prev = psi;
+      self->arm_yaw = 0.0f;
+      self->arm_yaw_f = 0.0f;
+      self->psi_init = true;
+    } else {
+      self->arm_yaw += dc_wrap_pi(psi - self->psi_prev);
+      self->psi_prev = psi;
+      self->arm_yaw_f = 0.75f * self->arm_yaw_f + 0.25f * self->arm_yaw;
+    }
+  =}
+
+  initial mode DISARMED {
+    reaction(active, theta_rad) -> reset(DRIVING), left_cmd, right_cmd, stationary {=
+      reset_drive_state();
+      lf_set(left_cmd, 0.0f);
+      lf_set(right_cmd, 0.0f);
+      lf_set(stationary, true);
+      if (active->is_present && active->value) {
+        self->arm_yaw_0 = self->arm_yaw_f;
+        self->rob_th_0 = theta_rad->is_present ? theta_rad->value : 0.0f;
+        self->th_int = 0.0f;
+        lf_set_mode(DRIVING);
+      }
+    =}
+  }
+
+  mode DRIVING {
+    reaction(active, gesture, mav, quat_ok, theta_rad, gz_rad_s) -> reset(DISARMED), reset(UTURN), left_cmd, right_cmd, stationary {=
+      if (!active->is_present || !active->value) {
+        reset_drive_state();
+        lf_set(left_cmd, 0.0f);
+        lf_set(right_cmd, 0.0f);
+        lf_set(stationary, true);
+        lf_set_mode(DISARMED);
+        return;
+      }
+
+      float th = theta_rad->is_present ? theta_rad->value : 0.0f;
+      float gz = gz_rad_s->is_present ? gz_rad_s->value : 0.0f;
+      uint8_t g = gesture->is_present ? gesture->value : 0u;
+      float cur_mav = mav->is_present ? mav->value : 0.0f;
+      bool q_ok = quat_ok->is_present && quat_ok->value;
+      if (self->uturn_lockout > 0) --self->uturn_lockout;
+
+      if (g == 4u) {
+        if (!self->uturn_latch && self->uturn_lockout == 0) {
+          self->uturn_latch = true;
+          self->uturn_ticks = 0;
+          self->uturn_settle = 0;
+          self->th_int = 0.0f;
+          self->uturn_target = th + DC_PI;
+          lf_set(left_cmd, self->dl_prev);
+          lf_set(right_cmd, self->dr_prev);
+          lf_set(stationary, false);
+          lf_set_mode(UTURN);
+          return;
+        }
+      } else {
+        self->uturn_latch = false;
+      }
+
+      // 1 tick turbo heading reanchor
+      if (g == 3u && self->prev_g != 3u) {
+        self->arm_yaw_f = self->arm_yaw;
+        self->arm_yaw_0 = self->arm_yaw_f;
+        self->rob_th_0 = th;
+        self->th_int = 0.0f;
+      }
+      self->prev_g = g;
+
+      float vt = 0.0f;
+      if (g == 1u && self->v_ramp >= -0.05f) {
+        float frac = dc_clamp((cur_mav - 5.0f) / 14.0f, 0.45f, 1.0f);
+        vt = frac * self->max_fwd_mps;
+      } else if (g == 2u && self->v_ramp <= 0.05f) {
+        vt = -self->max_rev_mps;
+      } else if (g == 3u && self->v_ramp >= -0.05f) {
+        vt = self->turbo_mps;
+      }
+      float rate;
+      if (g == 0u) {
+        rate = 0.65f;  // coast
+      } else if ((vt > 0.0f && self->v_ramp < -0.02f) || (vt < 0.0f && self->v_ramp > 0.02f)) {
+        rate = 2.20f;  // rev brake
+      } else if (fabsf(vt) > fabsf(self->v_ramp)) {
+        rate = 1.05f;  // accel
+      } else {
+        rate = 0.65f;  // step down
+      }
+      self->v_ramp = slew(self->v_ramp, vt, rate * self->dt_s);
+
+      if (g == 0u && fabsf(self->v_ramp) < 0.03f) {
+        self->v_ramp = 0.0f;
+        self->dl_prev = 0.0f;
+        self->dr_prev = 0.0f;
+        self->th_int = 0.0f;
+        if (++self->stop_ticks >= 10) {  // 200ms stopped rezeros yaw ref
+          self->arm_yaw_0 = self->arm_yaw_f;
+          self->rob_th_0 = th;
+        }
+        lf_set(left_cmd, 0.0f);
+        lf_set(right_cmd, 0.0f);
+        lf_set(stationary, true);
+        return;
+      }
+      self->stop_ticks = 0;
+
+      float steer_scale = (g == 3u) ? 0.35f : 1.0f;
+      float arm_delta = q_ok ? (dc_map_arm_yaw(self->arm_yaw_f - self->arm_yaw_0) * steer_scale) : 0.0f;
+      float th_err = dc_clamp((self->rob_th_0 + arm_delta) - th, -DC_PI, DC_PI);
+      float u_pd = 0.24f * th_err - 0.019f * gz;
+      if (fabsf(th_err) < 0.18f) {
+        if (fabsf(u_pd + 0.10f * self->th_int) < 0.28f || th_err * self->th_int < 0.0f) {
+          self->th_int = dc_clamp(self->th_int + th_err * self->dt_s, -0.35f, 0.35f);
+        }
+      } else {
+        self->th_int *= 0.85f;
+      }
+      float d_turn = dc_clamp(u_pd + 0.10f * self->th_int, -0.28f, 0.28f);
+
+      float d_fwd = v_to_duty(self->v_ramp);
+      float fwd_cap = fmaxf(0.0f, self->duty_cap - fabsf(d_turn));
+      d_fwd = dc_clamp(d_fwd, -fwd_cap, fwd_cap);
+
+      self->dl_prev = slew(self->dl_prev, dc_clamp(d_fwd - d_turn, -self->duty_cap, self->duty_cap), self->wheel_slew);
+      self->dr_prev = slew(self->dr_prev, dc_clamp(d_fwd * self->right_trim + d_turn, -self->duty_cap, self->duty_cap), self->wheel_slew);
+      lf_set(left_cmd, self->dl_prev);
+      lf_set(right_cmd, self->dr_prev);
+      lf_set(stationary, false);
+    =}
+  }
+
+  mode UTURN {
+    reaction(active, theta_rad, gz_rad_s) -> reset(DISARMED), reset(DRIVING), left_cmd, right_cmd, stationary {=
+      if (!active->is_present || !active->value) {
+        reset_drive_state();
+        lf_set(left_cmd, 0.0f);
+        lf_set(right_cmd, 0.0f);
+        lf_set(stationary, true);
+        lf_set_mode(DISARMED);
+        return;
+      }
+
+      float th = theta_rad->is_present ? theta_rad->value : 0.0f;
+      float gz = gz_rad_s->is_present ? gz_rad_s->value : 0.0f;
+
+      self->v_ramp = slew(self->v_ramp, 0.0f, 2.60f * self->dt_s);
+      float th_err = dc_clamp(self->uturn_target - th, -DC_PI, DC_PI);
+      float d_turn = 0.36f * th_err - 0.022f * gz;
+      if (fabsf(th_err) > 0.06f && fabsf(d_turn) > 0.005f) {
+        d_turn += (d_turn > 0.0f ? self->stiction_duty : -self->stiction_duty);
+      }
+      d_turn = dc_clamp(d_turn, -0.44f, 0.44f);
+
+      if (fabsf(th_err) < 0.07f && fabsf(gz) < 0.80f) ++self->uturn_settle; else self->uturn_settle = 0;
+      if (self->uturn_settle >= 3 || ++self->uturn_ticks >= 55) {
+        self->uturn_lockout = 25;  // 500ms lockout
+        self->arm_yaw_0 = self->arm_yaw_f;
+        self->rob_th_0 = th;
+        self->th_int = 0.0f;
+        self->dl_prev = 0.0f;
+        self->dr_prev = 0.0f;
+        lf_set(left_cmd, 0.0f);
+        lf_set(right_cmd, 0.0f);
+        lf_set(stationary, true);
+        lf_set_mode(DRIVING);
+        return;
+      }
+
+      float d_fwd = v_to_duty(self->v_ramp);
+      self->dl_prev = slew(self->dl_prev, dc_clamp(d_fwd - d_turn, -self->duty_cap, self->duty_cap), self->wheel_slew);
+      self->dr_prev = slew(self->dr_prev, dc_clamp(d_fwd * self->right_trim + d_turn, -self->duty_cap, self->duty_cap), self->wheel_slew);
+      lf_set(left_cmd, self->dl_prev);
+      lf_set(right_cmd, self->dr_prev);
+      lf_set(stationary, false);
+    =}
+  }
+}

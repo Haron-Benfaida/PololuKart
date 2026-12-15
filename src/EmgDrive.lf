@@ -1,0 +1,250 @@
+target C {
+  platform: {
+    name: "rp2040",
+    board: "pololu_3pi_2040_robot"
+  },
+  single-threaded: true,
+  files: ["hal/"],
+  cmake-include: ["hal/hal.cmake", "hal/tflm.cmake"]
+}
+
+import Display from <pololu-3pi-c>
+import Buttons from "lib/Buttons.lf"
+import MyoReceiver from "lib/MyoReceiver.lf"
+import HeadingEstimator from "lib/HeadingEstimator.lf"
+import EmgClassifier from "lib/EmgClassifier.lf"
+import DriveControl from "lib/DriveControl.lf"
+import SafeMotors from "lib/SafeMotors.lf"
+
+preamble {=
+  #include <stdio.h>
+  #define OLED_LINE_CAP 17u
+=}
+
+reactor Supervisor {
+  input tick: bool
+  input ui_tick: bool
+  input btn_a: bool
+  input btn_b: bool
+  input emg_ok: bool
+  input arm_horiz: bool
+  input gesture: uint8_t
+  input model_ready: bool
+  input calib_done: bool
+  input clf_status: string
+
+  output armed: bool
+  output drive_active: bool
+  output start_calib: bool
+  output line0: string
+  output line1: string
+  output line2: string
+  output line3: string
+
+  state s_emg_ok: bool = false
+  state s_arm_horiz: bool = false
+  state s_model_ready: bool = false
+  state disp_gesture: uint8_t = 0
+  state disp_hold: int = 0
+  state s_clf_msg: char[17] = "A:CALIB 5 POSES"
+  state buf0: char[17] = ""
+  state buf1: char[17] = ""
+  state buf2: char[17] = ""
+  state buf3: char[17] = ""
+
+  method cls_centered(c: uint8_t): {= const char* =} {=
+    static const char* kCentered[5] = {
+      "      STOP      ",
+      "      FWD       ",
+      "      REV       ",
+      "     TURBO      ",
+      "     U_TURN     "
+    };
+    return (c < 5u) ? kCentered[c] : kCentered[0];
+  =}
+
+  method emg_badge(): {= const char* =} {=
+    return self->s_emg_ok ? "EMG:OK" : "EMG:- ";
+  =}
+
+  reaction(startup) -> armed, drive_active {=
+    lf_set(armed, false);
+    lf_set(drive_active, false);
+  =}
+
+  reaction(emg_ok, arm_horiz, gesture, model_ready, clf_status) {=
+    if (emg_ok->is_present) self->s_emg_ok = emg_ok->value;
+    if (arm_horiz->is_present) self->s_arm_horiz = arm_horiz->value;
+    if (gesture->is_present) {
+      uint8_t g = gesture->value;
+      if (g != 0u) {
+        self->disp_gesture = g;
+        self->disp_hold = 20;  // 400ms hold before stop
+      } else if (self->disp_hold > 0) {
+        --self->disp_hold;
+      } else {
+        self->disp_gesture = 0u;
+      }
+    }
+    if (model_ready->is_present) self->s_model_ready = model_ready->value;
+    if (clf_status->is_present) snprintf(self->s_clf_msg, OLED_LINE_CAP, "%s", clf_status->value);
+  =}
+
+  initial mode WAIT_CAL {
+    reaction(tick, btn_a) -> reset(CALIB), armed, drive_active, start_calib {=
+      lf_set(armed, false);
+      lf_set(drive_active, false);
+      if (btn_a->is_present && btn_a->value) {
+        lf_set(start_calib, true);
+        lf_set_mode(CALIB);
+      }
+    =}
+
+    reaction(ui_tick) -> line0, line1, line2, line3 {=
+      snprintf(self->buf0, OLED_LINE_CAP, "   EMG DRIVE");
+      snprintf(self->buf1, OLED_LINE_CAP, "PRESS A: CALIB");
+      snprintf(self->buf2, OLED_LINE_CAP, "");
+      snprintf(self->buf3, OLED_LINE_CAP, "          %s", emg_badge());
+      lf_set(line0, self->buf0); lf_set(line1, self->buf1);
+      lf_set(line2, self->buf2); lf_set(line3, self->buf3);
+    =}
+  }
+
+  mode CALIB {
+    reaction(tick, btn_a, calib_done) -> reset(READY), armed, drive_active, start_calib {=
+      lf_set(armed, false);
+      lf_set(drive_active, false);
+      if (calib_done->is_present && calib_done->value) {
+        lf_set_mode(READY);
+      } else if (btn_a->is_present && btn_a->value) {
+        lf_set(start_calib, true);
+      }
+    =}
+
+    reaction(ui_tick) -> line0, line1, line2, line3 {=
+      snprintf(self->buf0, OLED_LINE_CAP, "CALIBRATE");
+      snprintf(self->buf1, OLED_LINE_CAP, "%s", self->s_clf_msg);
+      snprintf(self->buf2, OLED_LINE_CAP, "");
+      snprintf(self->buf3, OLED_LINE_CAP, "A:RESET   %s", emg_badge());
+      lf_set(line0, self->buf0); lf_set(line1, self->buf1);
+      lf_set(line2, self->buf2); lf_set(line3, self->buf3);
+    =}
+  }
+
+  mode READY {
+    reaction(tick, btn_a, btn_b) -> reset(CALIB), reset(DRIVE), armed, drive_active, start_calib {=
+      lf_set(armed, false);
+      lf_set(drive_active, false);
+      if (btn_a->is_present && btn_a->value) {
+        lf_set(start_calib, true);
+        lf_set_mode(CALIB);
+      } else if (btn_b->is_present && btn_b->value && self->s_model_ready) {
+        self->disp_gesture = 0u;
+        self->disp_hold = 0;
+        lf_set_mode(DRIVE);
+      }
+    =}
+
+    reaction(ui_tick) -> line0, line1, line2, line3 {=
+      snprintf(self->buf0, OLED_LINE_CAP, "     READY");
+      snprintf(self->buf1, OLED_LINE_CAP, "PRESS B: START");
+      snprintf(self->buf2, OLED_LINE_CAP, "");
+      snprintf(self->buf3, OLED_LINE_CAP, "A:CAL     %s", emg_badge());
+      lf_set(line0, self->buf0); lf_set(line1, self->buf1);
+      lf_set(line2, self->buf2); lf_set(line3, self->buf3);
+    =}
+  }
+
+  mode DRIVE {
+    reaction(tick, btn_a, btn_b) -> reset(CALIB), reset(READY), armed, drive_active, start_calib {=
+      if (btn_a->is_present && btn_a->value) {
+        lf_set(armed, false);
+        lf_set(drive_active, false);
+        lf_set(start_calib, true);
+        lf_set_mode(CALIB);
+        return;
+      }
+      if (btn_b->is_present && btn_b->value) {
+        lf_set(armed, false);
+        lf_set(drive_active, false);
+        lf_set_mode(READY);
+        return;
+      }
+      bool ok = self->s_emg_ok && self->s_arm_horiz && self->s_model_ready;
+      lf_set(armed, ok);
+      lf_set(drive_active, ok);
+    =}
+
+    reaction(ui_tick) -> line0, line1, line2, line3 {=
+      snprintf(self->buf0, OLED_LINE_CAP, "");
+      snprintf(self->buf1, OLED_LINE_CAP, "%s",
+               self->s_arm_horiz ? cls_centered(self->disp_gesture) : "    ARM DOWN    ");
+      snprintf(self->buf2, OLED_LINE_CAP, "");
+      snprintf(self->buf3, OLED_LINE_CAP, "A:CAL     %s", emg_badge());
+      lf_set(line0, self->buf0); lf_set(line1, self->buf1);
+      lf_set(line2, self->buf2); lf_set(line3, self->buf3);
+    =}
+  }
+}
+
+main reactor {
+  timer ctrl_tick(0, 20 ms)  // 50hz
+  timer ui_tick(0, 200 ms)   // 5hz
+
+  buttons = new Buttons()
+  myo = new MyoReceiver()
+  heading = new HeadingEstimator()
+  clf = new EmgClassifier()
+  ctrl = new DriveControl()
+  motors = new SafeMotors(duty_cap = 0.62)
+  sup = new Supervisor()
+  display = new Display()
+
+  reaction(ctrl_tick) -> buttons.trigger, myo.trigger, heading.trigger, clf.trigger, sup.tick {=
+    lf_set(buttons.trigger, true);
+    lf_set(myo.trigger, true);
+    lf_set(heading.trigger, true);
+    lf_set(clf.trigger, true);
+    lf_set(sup.tick, true);
+  =}
+
+  reaction(ui_tick) -> sup.ui_tick {=
+    lf_set(sup.ui_tick, true);
+  =}
+
+  buttons.btn_a -> sup.btn_a
+  buttons.btn_b -> sup.btn_b
+
+  myo.emg_ok -> clf.emg_ok
+  myo.emg_win -> clf.emg_win
+  myo.arm_horiz -> clf.arm_horiz
+  myo.emg_ok -> sup.emg_ok
+  myo.arm_horiz -> sup.arm_horiz
+  myo.qw -> ctrl.qw
+  myo.qx -> ctrl.qx
+  myo.qy -> ctrl.qy
+  myo.qz -> ctrl.qz
+  myo.quat_ok -> ctrl.quat_ok
+
+  heading.theta_rad -> ctrl.theta_rad
+  heading.gz_rad_s -> ctrl.gz_rad_s
+  ctrl.stationary -> heading.stationary
+
+  sup.start_calib -> clf.start_calib
+  clf.gesture -> ctrl.gesture
+  clf.gesture -> sup.gesture
+  clf.mav -> ctrl.mav
+  clf.model_ready -> sup.model_ready
+  clf.calib_done -> sup.calib_done
+  clf.status_line -> sup.clf_status
+
+  sup.drive_active -> ctrl.active
+  sup.armed -> motors.armed
+  ctrl.left_cmd -> motors.left_cmd
+  ctrl.right_cmd -> motors.right_cmd
+
+  sup.line0 -> display.line0
+  sup.line1 -> display.line1
+  sup.line2 -> display.line2
+  sup.line3 -> display.line3
+}
