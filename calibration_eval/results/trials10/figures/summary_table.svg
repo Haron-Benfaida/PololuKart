@@ -1,0 +1,332 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN"
+  "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" width="784.8pt" height="277.2pt" viewBox="0 0 784.8 277.2" xmlns="http://www.w3.org/2000/svg" version="1.1">
+ <metadata>
+  <rdf:RDF xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:cc="http://creativecommons.org/ns#" xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+   <cc:Work>
+    <dc:type rdf:resource="http://purl.org/dc/dcmitype/StillImage"/>
+    <dc:date>2026-12-15T21:55:58.040939</dc:date>
+    <dc:format>image/svg+xml</dc:format>
+    <dc:creator>
+     <cc:Agent>
+      <dc:title>Matplotlib v3.11.2, https://matplotlib.org/</dc:title>
+     </cc:Agent>
+    </dc:creator>
+   </cc:Work>
+  </rdf:RDF>
+ </metadata>
+ <defs>
+  <style type="text/css">*{stroke-linejoin: round; stroke-linecap: butt}</style>
+ </defs>
+ <g id="figure_1">
+  <g id="patch_1">
+   <path d="M 0 277.2 
+L 784.8 277.2 
+L 784.8 0 
+L 0 0 
+z
+" style="fill: #ffffff"/>
+  </g>
+  <g id="axes_1">
+   <g id="line2d_1">
+    <path d="M 339.84 81.36 
+L 440.64 81.36 
+" clip-path="url(#p6984e2a143)" style="fill: none; stroke: #e7e7e7; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_2">
+    <path d="M 523.44 81.36 
+L 624.24 81.36 
+" clip-path="url(#p6984e2a143)" style="fill: none; stroke: #e7e7e7; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_3">
+    <path d="M 339.84 126 
+L 440.64 126 
+" clip-path="url(#p6984e2a143)" style="fill: none; stroke: #e7e7e7; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_4">
+    <path d="M 523.44 126 
+L 624.24 126 
+" clip-path="url(#p6984e2a143)" style="fill: none; stroke: #e7e7e7; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_5">
+    <path d="M 339.84 170.64 
+L 440.64 170.64 
+" clip-path="url(#p6984e2a143)" style="fill: none; stroke: #e7e7e7; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_6">
+    <path d="M 523.44 170.64 
+L 624.24 170.64 
+" clip-path="url(#p6984e2a143)" style="fill: none; stroke: #e7e7e7; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_7">
+    <path d="M 339.84 215.28 
+L 440.64 215.28 
+" clip-path="url(#p6984e2a143)" style="fill: none; stroke: #e7e7e7; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_8">
+    <path d="M 523.44 215.28 
+L 624.24 215.28 
+" clip-path="url(#p6984e2a143)" style="fill: none; stroke: #e7e7e7; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_9">
+    <path d="M 18 14.4 
+L 766.8 14.4 
+" clip-path="url(#p6984e2a143)" style="fill: none; stroke: #191919; stroke-width: 1.2"/>
+   </g>
+   <g id="line2d_10">
+    <path d="M 18 57.6 
+L 766.8 57.6 
+" clip-path="url(#p6984e2a143)" style="fill: none; stroke: #666666; stroke-width: 0.6"/>
+   </g>
+   <g id="line2d_11">
+    <path d="M 348.061597 81.36 
+L 438.23992 81.36 
+" clip-path="url(#p6984e2a143)" style="fill: none; stroke: #9dc8f7; stroke-width: 4; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_12">
+    <path d="M 543.411223 81.36 
+L 620.576721 81.36 
+" clip-path="url(#p6984e2a143)" style="fill: none; stroke: #9dc8f7; stroke-width: 4; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_13">
+    <path d="M 18 103.68 
+L 766.8 103.68 
+" clip-path="url(#p6984e2a143)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.5"/>
+   </g>
+   <g id="line2d_14">
+    <path d="M 429.308666 126 
+L 440.611616 126 
+" clip-path="url(#p6984e2a143)" style="fill: none; stroke: #9dc8f7; stroke-width: 4; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_15">
+    <path d="M 611.053366 126 
+L 624.221344 126 
+" clip-path="url(#p6984e2a143)" style="fill: none; stroke: #9dc8f7; stroke-width: 4; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_16">
+    <path d="M 18 148.32 
+L 766.8 148.32 
+" clip-path="url(#p6984e2a143)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.5"/>
+   </g>
+   <g id="line2d_17">
+    <path d="M 433.173897 170.64 
+L 440.62847 170.64 
+" clip-path="url(#p6984e2a143)" style="fill: none; stroke: #9dc8f7; stroke-width: 4; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_18">
+    <path d="M 614.940263 170.64 
+L 624.24 170.64 
+" clip-path="url(#p6984e2a143)" style="fill: none; stroke: #9dc8f7; stroke-width: 4; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_19">
+    <path d="M 18 192.96 
+L 766.8 192.96 
+" clip-path="url(#p6984e2a143)" style="fill: none; stroke: #e7e7e7; stroke-width: 0.5"/>
+   </g>
+   <g id="line2d_20">
+    <path d="M 432.177078 215.28 
+L 440.633792 215.28 
+" clip-path="url(#p6984e2a143)" style="fill: none; stroke: #9dc8f7; stroke-width: 4; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_21">
+    <path d="M 615.034421 215.28 
+L 624.24 215.28 
+" clip-path="url(#p6984e2a143)" style="fill: none; stroke: #9dc8f7; stroke-width: 4; stroke-linecap: round"/>
+   </g>
+   <g id="line2d_22">
+    <path d="M 18 237.6 
+L 766.8 237.6 
+" clip-path="url(#p6984e2a143)" style="fill: none; stroke: #191919; stroke-width: 1.2"/>
+   </g>
+   <g id="text_1">
+    <text style="font-weight: 700; font-size: 9.5px; font-family: 'Arial'; text-anchor: start; fill: #191919" x="18" y="34.138496" transform="rotate(-0 18 34.138496)">Calibration method</text>
+   </g>
+   <g id="text_2">
+    <text style="font-weight: 700; font-size: 9.5px; font-family: 'Arial'; text-anchor: start; fill: #191919" x="288" y="34.138403" transform="rotate(-0 288 34.138403)">Window accuracy</text>
+   </g>
+   <g id="text_3">
+    <text style="font-size: 7px; font-family: 'Arial'; text-anchor: middle; fill: #666666" x="339.84" y="51.491523" transform="rotate(-0 339.84 51.491523)">0</text>
+   </g>
+   <g id="text_4">
+    <text style="font-size: 7px; font-family: 'Arial'; text-anchor: middle; fill: #666666" x="390.24" y="51.491523" transform="rotate(-0 390.24 51.491523)">0.5</text>
+   </g>
+   <g id="text_5">
+    <text style="font-size: 7px; font-family: 'Arial'; text-anchor: middle; fill: #666666" x="440.64" y="51.491523" transform="rotate(-0 440.64 51.491523)">1</text>
+   </g>
+   <g id="text_6">
+    <text style="font-weight: 700; font-size: 9.5px; font-family: 'Arial'; text-anchor: start; fill: #191919" x="471.6" y="34.138403" transform="rotate(-0 471.6 34.138403)">Stream accuracy</text>
+   </g>
+   <g id="text_7">
+    <text style="font-size: 7px; font-family: 'Arial'; text-anchor: middle; fill: #666666" x="523.44" y="51.491523" transform="rotate(-0 523.44 51.491523)">0</text>
+   </g>
+   <g id="text_8">
+    <text style="font-size: 7px; font-family: 'Arial'; text-anchor: middle; fill: #666666" x="573.84" y="51.491523" transform="rotate(-0 573.84 51.491523)">0.5</text>
+   </g>
+   <g id="text_9">
+    <text style="font-size: 7px; font-family: 'Arial'; text-anchor: middle; fill: #666666" x="624.24" y="51.491523" transform="rotate(-0 624.24 51.491523)">1</text>
+   </g>
+   <g id="text_10">
+    <text style="font-weight: 700; font-size: 9.5px; font-family: 'Arial'; text-anchor: start; fill: #191919" x="651.6" y="34.138403" transform="rotate(-0 651.6 34.138403)">Change vs. row above</text>
+   </g>
+   <g id="text_11">
+    <text style="font-size: 7px; font-family: 'Arial'; text-anchor: start; fill: #666666" x="651.6" y="51.491455" transform="rotate(-0 651.6 51.491455)">window accuracy, paired</text>
+   </g>
+   <g id="text_12">
+    <text style="font-weight: 700; font-size: 9.5px; font-family: 'Arial'; text-anchor: start; fill: #191919" x="18" y="76.618496" transform="rotate(-0 18 76.618496)">No calibration</text>
+   </g>
+   <g id="text_13">
+    <text style="font-size: 7.5px; font-family: 'Arial'; text-anchor: start; fill: #666666" x="18" y="92.660845" transform="rotate(-0 18 92.660845)">Classifier fitted on the other users only</text>
+   </g>
+   <g id="text_14">
+    <text style="font-size: 11px; font-family: 'Arial'; text-anchor: start; fill: #191919" x="288" y="77.00668" transform="rotate(-0 288 77.00668)">0.845</text>
+   </g>
+   <g id="text_15">
+    <text style="font-size: 7.5px; font-family: 'Arial'; text-anchor: start; fill: #666666" x="288" y="92.660918" transform="rotate(-0 288 92.660918)">worst 0.08</text>
+   </g>
+   <g id="line2d_23">
+    <defs>
+     <path id="m70e27f7bd4" d="M 0 3.75 
+C 0.994512 3.75 1.948425 3.354876 2.65165 2.65165 
+C 3.354876 1.948425 3.75 0.994512 3.75 0 
+C 3.75 -0.994512 3.354876 -1.948425 2.65165 -2.65165 
+C 1.948425 -3.354876 0.994512 -3.75 0 -3.75 
+C -0.994512 -3.75 -1.948425 -3.354876 -2.65165 -2.65165 
+C -3.354876 -1.948425 -3.75 -0.994512 -3.75 0 
+C -3.75 0.994512 -3.354876 1.948425 -2.65165 2.65165 
+C -1.948425 3.354876 -0.994512 3.75 0 3.75 
+z
+" style="stroke: #ffffff; stroke-width: 1.5"/>
+    </defs>
+    <g clip-path="url(#p6984e2a143)">
+     <use xlink:href="#m70e27f7bd4" x="425.021354" y="81.36" style="fill: #257de0; stroke: #ffffff; stroke-width: 1.5"/>
+    </g>
+   </g>
+   <g id="text_16">
+    <text style="font-size: 11px; font-family: 'Arial'; text-anchor: start; fill: #191919" x="471.6" y="77.00668" transform="rotate(-0 471.6 77.00668)">0.853</text>
+   </g>
+   <g id="text_17">
+    <text style="font-size: 7.5px; font-family: 'Arial'; text-anchor: start; fill: #666666" x="471.6" y="92.660918" transform="rotate(-0 471.6 92.660918)">worst 0.20</text>
+   </g>
+   <g id="line2d_24">
+    <g clip-path="url(#p6984e2a143)">
+     <use xlink:href="#m70e27f7bd4" x="609.385271" y="81.36" style="fill: #257de0; stroke: #ffffff; stroke-width: 1.5"/>
+    </g>
+   </g>
+   <g id="text_18">
+    <text style="font-size: 9.5px; font-family: 'Arial'; text-anchor: start; fill: #666666" x="651.6" y="76.618496" transform="rotate(-0 651.6 76.618496)">reference</text>
+   </g>
+   <g id="text_19">
+    <text style="font-weight: 700; font-size: 9.5px; font-family: 'Arial'; text-anchor: start; fill: #191919" x="18" y="121.258496" transform="rotate(-0 18 121.258496)">On-device calibration</text>
+   </g>
+   <g id="text_20">
+    <text style="font-size: 7.5px; font-family: 'Arial'; text-anchor: start; fill: #666666" x="18" y="137.303042" transform="rotate(-0 18 137.303042)">One 2 s hold per pose, as the robot records it</text>
+   </g>
+   <g id="text_21">
+    <text style="font-size: 11px; font-family: 'Arial'; text-anchor: start; fill: #191919" x="288" y="121.64668" transform="rotate(-0 288 121.64668)">0.970</text>
+   </g>
+   <g id="text_22">
+    <text style="font-size: 7.5px; font-family: 'Arial'; text-anchor: start; fill: #666666" x="288" y="137.300918" transform="rotate(-0 288 137.300918)">worst 0.89</text>
+   </g>
+   <g id="line2d_25">
+    <g clip-path="url(#p6984e2a143)">
+     <use xlink:href="#m70e27f7bd4" x="437.661446" y="126" style="fill: #257de0; stroke: #ffffff; stroke-width: 1.5"/>
+    </g>
+   </g>
+   <g id="text_23">
+    <text style="font-size: 11px; font-family: 'Arial'; text-anchor: start; fill: #191919" x="471.6" y="121.64668" transform="rotate(-0 471.6 121.64668)">0.966</text>
+   </g>
+   <g id="text_24">
+    <text style="font-size: 7.5px; font-family: 'Arial'; text-anchor: start; fill: #666666" x="471.6" y="137.300918" transform="rotate(-0 471.6 137.300918)">worst 0.87</text>
+   </g>
+   <g id="line2d_26">
+    <g clip-path="url(#p6984e2a143)">
+     <use xlink:href="#m70e27f7bd4" x="620.824004" y="126" style="fill: #257de0; stroke: #ffffff; stroke-width: 1.5"/>
+    </g>
+   </g>
+   <g id="text_25">
+    <text style="font-size: 11px; font-family: 'Arial'; text-anchor: start; fill: #191919" x="651.6" y="121.64668" transform="rotate(-0 651.6 121.64668)">+0.139</text>
+   </g>
+   <g id="text_26">
+    <text style="font-size: 7.5px; font-family: 'Arial'; text-anchor: start; fill: #666666" x="651.6" y="137.300918" transform="rotate(-0 651.6 137.300918)">better in 20 of 20 users · p &lt; 0.001</text>
+   </g>
+   <g id="text_27">
+    <text style="font-weight: 700; font-size: 9.5px; font-family: 'Arial'; text-anchor: start; fill: #191919" x="18" y="165.898496" transform="rotate(-0 18 165.898496)">Same classifier, 2 full reps</text>
+   </g>
+   <g id="text_28">
+    <text style="font-size: 7.5px; font-family: 'Arial'; text-anchor: start; fill: #666666" x="18" y="181.940845" transform="rotate(-0 18 181.940845)">2 reps × 5 s per pose, no synthetic data</text>
+   </g>
+   <g id="text_29">
+    <text style="font-size: 11px; font-family: 'Arial'; text-anchor: start; fill: #191919" x="288" y="166.28668" transform="rotate(-0 288 166.28668)">0.985</text>
+   </g>
+   <g id="text_30">
+    <text style="font-size: 7.5px; font-family: 'Arial'; text-anchor: start; fill: #666666" x="288" y="181.940918" transform="rotate(-0 288 181.940918)">worst 0.93</text>
+   </g>
+   <g id="line2d_27">
+    <g clip-path="url(#p6984e2a143)">
+     <use xlink:href="#m70e27f7bd4" x="439.16067" y="170.64" style="fill: #257de0; stroke: #ffffff; stroke-width: 1.5"/>
+    </g>
+   </g>
+   <g id="text_31">
+    <text style="font-size: 11px; font-family: 'Arial'; text-anchor: start; fill: #191919" x="471.6" y="166.28668" transform="rotate(-0 471.6 166.28668)">0.989</text>
+   </g>
+   <g id="text_32">
+    <text style="font-size: 7.5px; font-family: 'Arial'; text-anchor: start; fill: #666666" x="471.6" y="181.940918" transform="rotate(-0 471.6 181.940918)">worst 0.91</text>
+   </g>
+   <g id="line2d_28">
+    <g clip-path="url(#p6984e2a143)">
+     <use xlink:href="#m70e27f7bd4" x="623.108857" y="170.64" style="fill: #257de0; stroke: #ffffff; stroke-width: 1.5"/>
+    </g>
+   </g>
+   <g id="text_33">
+    <text style="font-size: 11px; font-family: 'Arial'; text-anchor: start; fill: #191919" x="651.6" y="166.28668" transform="rotate(-0 651.6 166.28668)">+0.015</text>
+   </g>
+   <g id="text_34">
+    <text style="font-size: 7.5px; font-family: 'Arial'; text-anchor: start; fill: #666666" x="651.6" y="181.940918" transform="rotate(-0 651.6 181.940918)">better in 20 of 20 users · p &lt; 0.001</text>
+   </g>
+   <g id="text_35">
+    <text style="font-weight: 700; font-size: 9.5px; font-family: 'Arial'; text-anchor: start; fill: #191919" x="18" y="210.538403" transform="rotate(-0 18 210.538403)">Synthetic augmentation (ee149)</text>
+   </g>
+   <g id="text_36">
+    <text style="font-size: 7.5px; font-family: 'Arial'; text-anchor: start; fill: #666666" x="18" y="226.580845" transform="rotate(-0 18 226.580845)">2 reps + 100 covariance-matched synthetic reps per pose</text>
+   </g>
+   <g id="text_37">
+    <text style="font-size: 11px; font-family: 'Arial'; text-anchor: start; fill: #191919" x="288" y="210.92668" transform="rotate(-0 288 210.92668)">0.983</text>
+   </g>
+   <g id="text_38">
+    <text style="font-size: 7.5px; font-family: 'Arial'; text-anchor: start; fill: #666666" x="288" y="226.580918" transform="rotate(-0 288 226.580918)">worst 0.92</text>
+   </g>
+   <g id="line2d_29">
+    <g clip-path="url(#p6984e2a143)">
+     <use xlink:href="#m70e27f7bd4" x="438.876736" y="215.28" style="fill: #257de0; stroke: #ffffff; stroke-width: 1.5"/>
+    </g>
+   </g>
+   <g id="text_39">
+    <text style="font-size: 11px; font-family: 'Arial'; text-anchor: start; fill: #191919" x="471.6" y="210.92668" transform="rotate(-0 471.6 210.92668)">0.989</text>
+   </g>
+   <g id="text_40">
+    <text style="font-size: 7.5px; font-family: 'Arial'; text-anchor: start; fill: #666666" x="471.6" y="226.580918" transform="rotate(-0 471.6 226.580918)">worst 0.91</text>
+   </g>
+   <g id="line2d_30">
+    <g clip-path="url(#p6984e2a143)">
+     <use xlink:href="#m70e27f7bd4" x="623.127436" y="215.28" style="fill: #257de0; stroke: #ffffff; stroke-width: 1.5"/>
+    </g>
+   </g>
+   <g id="text_41">
+    <text style="font-size: 11px; font-family: 'Arial'; text-anchor: start; fill: #191919" x="651.6" y="210.92668" transform="rotate(-0 651.6 210.92668)">−0.002</text>
+   </g>
+   <g id="text_42">
+    <text style="font-size: 7.5px; font-family: 'Arial'; text-anchor: start; fill: #666666" x="651.6" y="226.580918" transform="rotate(-0 651.6 226.580918)">better in 6 of 20 users · p = 0.03</text>
+   </g>
+   <g id="text_43">
+    <text style="font-size: 7px; font-family: 'Arial'; fill: #666666" transform="translate(18 254.254019)">Median over 20 users (stream: 19, Ben has no rest class), each the mean of 10 random calibration splits. Line: worst to best user; dot: median. Accuracy: share of 20 ms decisions that match the held gesture.</text>
+    <text style="font-size: 7px; font-family: 'Arial'; fill: #666666" transform="translate(18 263.779556)">Stream accuracy runs the robot's decision logic (rest gate, hysteresis, debounce). Change: median per-user difference to the row above, paired Wilcoxon signed-rank test.</text>
+   </g>
+  </g>
+ </g>
+ <defs>
+  <clipPath id="p6984e2a143">
+   <rect x="0" y="0" width="784.8" height="277.2"/>
+  </clipPath>
+ </defs>
+</svg>

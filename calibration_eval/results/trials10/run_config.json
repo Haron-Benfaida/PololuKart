@@ -1,0 +1,60 @@
+{
+  "trials": 10,
+  "targets": [
+    "ben",
+    "eval_female0",
+    "eval_female1",
+    "eval_male0",
+    "eval_male1",
+    "eval_male10",
+    "eval_male11",
+    "eval_male12",
+    "eval_male13",
+    "eval_male14",
+    "eval_male15",
+    "eval_male2",
+    "eval_male3",
+    "eval_male4",
+    "eval_male5",
+    "eval_male6",
+    "eval_male7",
+    "eval_male8",
+    "eval_male9",
+    "tomas"
+  ],
+  "methods": [
+    "none",
+    "device",
+    "device_2rep",
+    "synthetic"
+  ],
+  "min_target_reps": 12,
+  "calibration_reps": 2,
+  "kart_class_of_motion": {
+    "rest": 0,
+    "fist": 1,
+    "hand_open": 2,
+    "wrist_flexion": 3,
+    "wrist_extension": 4
+  },
+  "device_cal_windows": 100,
+  "stride": 4,
+  "window": 32,
+  "score_from_frame": 91,
+  "lda_lambda": 0.4,
+  "hysteresis": 16.0,
+  "mav_floor": 1.4,
+  "model_sha256": "6019c436560506bdcf411da018f4fbb07b7acbfb826dd2c8fb90d5cd8f71940f",
+  "ee149": {
+    "COV_SIGMA": 0.15,
+    "GAIN_RANGE": [
+      0.6,
+      1.67
+    ],
+    "NUM_DONORS": 3,
+    "SYNTHETIC_PER_MOTION": 100,
+    "SHRINKAGE": 0.05,
+    "HOLD_START_SECONDS": 0.3
+  },
+  "minutes": 5.2
+}

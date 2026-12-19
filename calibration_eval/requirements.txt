@@ -1,0 +1,5 @@
+numpy
+pandas
+scipy
+ai-edge-litert   # TFLite interpreter (reference kernels) for the int8 backbone
+matplotlib       # make_figures.py
